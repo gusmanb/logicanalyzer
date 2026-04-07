@@ -19,6 +19,14 @@ LOOP:
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
 
+.positive_wait_high
+    jmp pin positive_wait_low  ;wait for pin to be LOW first (idle state)
+    jmp positive_wait_high
+
+positive_wait_low
+    jmp pin positive_capture   ;wait for pin to go HIGH (trigger)
+
+.positive_capture
 .wrap_target
 
     in pins 32			        ;read sample
@@ -43,10 +51,13 @@ LOOP:
 
     mov x, osr                  ;read loop count
 
-INNER_LOOP:
+positive_wait_high_2:
+    jmp pin positive_wait_low_2 ;wait for pin to be LOW first (idle state)
+    jmp positive_wait_high_2
 
-    jmp pin POST_CAPTURE        ;wait for trigger
-    jmp INNER_LOOP
+positive_wait_low_2:
+    jmp pin POST_CAPTURE        ;wait for pin to go HIGH (trigger)
+    jmp positive_wait_low_2
 
 ;--------------------------------------------------------------------------------------------
 .program NEGATIVE_CAPTURE
@@ -55,6 +66,13 @@ INNER_LOOP:
     out y 32    		        ;read loop count
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
+
+.negative_wait_low
+    jmp pin negative_wait_high  ;wait for pin to be HIGH first (idle state)
+    jmp negative_wait_low
+
+negative_wait_high
+    jmp pin PRE_CAPTURE		    ;wait for pin to go LOW (trigger)
 
 PRE_CAPTURE:
 
@@ -80,10 +98,16 @@ LOOP:
 
     mov x, osr                  ;read loop count
 
+negative_wait_low_2:
+    jmp pin negative_wait_high_2 ;wait for pin to be HIGH first (idle state)
+    jmp negative_wait_low_2
+
+negative_wait_high_2:
+    jmp pin INNER_LOOP           ;wait for pin to go LOW (trigger)
+    jmp negative_wait_high_2
+
 INNER_LOOP:
     jmp pin INNER_LOOP          ;wait for trigger
-
-.wrap
 
 ;--------------------------------------------------------------------------------------------
 .program POSITIVE_CAPTURE_MEASUREBURSTS
@@ -93,6 +117,13 @@ INNER_LOOP:
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
     irq wait 1                       ;trigger NMI to sync first timestamp
+
+.positive_wait_mb_high
+    jmp pin positive_wait_mb_low   ;wait for pin to be LOW first (idle state)
+    jmp positive_wait_mb_high
+
+positive_wait_mb_low
+    jmp pin POST_CAPTURE           ;wait for pin to go HIGH (trigger)
 
 .wrap_target
 
@@ -120,10 +151,13 @@ LOOP:
     irq 1                       ;trigger NMI on the CPU to capture burst timestamp
     mov x, osr                  ;read loop count
 
-INNER_LOOP:
+positive_wait_mb_high_2:
+    jmp pin positive_wait_mb_low_2 ;wait for pin to be LOW first (idle state)
+    jmp positive_wait_mb_high_2
 
-    jmp pin POST_CAPTURE        ;wait for trigger
-    jmp INNER_LOOP
+positive_wait_mb_low_2:
+    jmp pin POST_CAPTURE        ;wait for pin to go HIGH (trigger)
+    jmp positive_wait_mb_low_2
 
 ;--------------------------------------------------------------------------------------------
 .program NEGATIVE_CAPTURE_MEASUREBURSTS
@@ -133,6 +167,13 @@ INNER_LOOP:
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
     irq wait 1                  ;trigger NMI to sync first timestamp
+
+.negative_wait_mb_low
+    jmp pin negative_wait_mb_high ;wait for pin to be HIGH first (idle state)
+    jmp negative_wait_mb_low
+
+negative_wait_mb_high
+    jmp pin PRE_CAPTURE		    ;wait for pin to go LOW (trigger)
 
 PRE_CAPTURE:
 
@@ -160,10 +201,13 @@ LOOP:
     irq 1                       ;trigger NMI on the CPU to capture burst timestamp
     mov x, osr                  ;read loop count
 
-INNER_LOOP:
-    jmp pin INNER_LOOP          ;wait for trigger
+negative_wait_mb_low_2:
+    jmp pin negative_wait_mb_high_2 ;wait for pin to be HIGH first (idle state)
+    jmp negative_wait_mb_low_2
 
-.wrap
+negative_wait_mb_high_2:
+    jmp pin INNER_LOOP          ;wait for pin to go LOW (trigger)
+    jmp negative_wait_mb_high_2
 
 ;--------------------------------------------------------------------------------------------
 .program COMPLEX_CAPTURE
