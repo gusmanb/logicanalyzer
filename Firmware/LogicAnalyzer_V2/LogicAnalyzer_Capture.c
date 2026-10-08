@@ -35,6 +35,7 @@ static uint32_t lastPreSize;                //Pre-trigger buffer size
 static uint32_t lastPostSize;               //Post-trigger buffer size
 static uint32_t lastLoopCount;              //Number of loops
 static bool lastTriggerInverted;            //Inverted?
+static bool lastMeasureBursts;
 static uint8_t lastTriggerPin;
 static uint32_t lastStartPosition;
 static bool lastCaptureComplexFast;
@@ -416,9 +417,19 @@ void simple_capture_completed()
     pio_sm_unclaim(capturePIO, sm_Capture);
     
     if(lastTriggerInverted)
-        pio_remove_program(capturePIO, &POSITIVE_CAPTURE_program, captureOffset);
+    {
+        if(lastMeasureBursts)
+            pio_remove_program(capturePIO, &NEGATIVE_CAPTURE_MEASUREBURSTS_program, captureOffset);
+        else
+            pio_remove_program(capturePIO, &NEGATIVE_CAPTURE_program, captureOffset);
+    }
     else
-        pio_remove_program(capturePIO, &NEGATIVE_CAPTURE_program, captureOffset);
+    {
+        if(lastMeasureBursts)
+            pio_remove_program(capturePIO, &POSITIVE_CAPTURE_MEASUREBURSTS_program, captureOffset);
+        else
+            pio_remove_program(capturePIO, &POSITIVE_CAPTURE_program, captureOffset);
+    }
 
     //Mark the capture as finished
     captureFinished = true;
@@ -1073,6 +1084,7 @@ bool StartCaptureSimple(uint32_t freq, uint32_t preLength, uint32_t postLength, 
     lastLoopCount = loopCount;
     lastCapturePinCount = capturePinCount;
     lastTriggerInverted = invertTrigger;
+    lastMeasureBursts = measureBursts;
     lastCaptureComplexFast = false;
     lastCaptureMode = captureMode;
 

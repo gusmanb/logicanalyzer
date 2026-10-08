@@ -6,14 +6,9 @@
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
 
-.positive_wait_high
-    jmp pin positive_wait_low   ;wait for pin to be LOW first (idle state)
-    jmp positive_wait_high
+positive_wait_high:
+    jmp pin positive_wait_high  ;wait for pin to be LOW first (idle state)
 
-positive_wait_low
-    jmp pin positive_capture    ;wait for pin to go HIGH (trigger)
-
-.positive_capture
 .wrap_target
 
     in pins 32			        ;read sample
@@ -39,8 +34,7 @@ LOOP:
     mov x, osr                  ;read loop count
 
 positive_wait_high_2:
-    jmp pin positive_wait_low_2 ;wait for pin to be LOW first (idle state)
-    jmp positive_wait_high_2
+    jmp pin positive_wait_high_2 ;wait for pin to be LOW first (idle state)
 
 positive_wait_low_2:
     jmp pin POST_CAPTURE        ;wait for pin to go HIGH (trigger)
@@ -54,12 +48,9 @@ positive_wait_low_2:
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
 
-.negative_wait_low
-    jmp pin negative_wait_high  ;wait for pin to be HIGH first (idle state)
+negative_wait_low:
+    jmp pin PRE_CAPTURE         ;wait for pin to be HIGH first (idle state)
     jmp negative_wait_low
-
-negative_wait_high
-    jmp pin PRE_CAPTURE		    ;wait for pin to go LOW (trigger)
 
 PRE_CAPTURE:
 
@@ -90,11 +81,8 @@ negative_wait_low_2:
     jmp negative_wait_low_2
 
 negative_wait_high_2:
-    jmp pin INNER_LOOP          ;wait for pin to go LOW (trigger)
-    jmp negative_wait_high_2
-
-INNER_LOOP:
-    jmp pin INNER_LOOP          ;wait for trigger
+    jmp pin negative_wait_high_2 ;wait for pin to go LOW (trigger)
+    jmp POST_CAPTURE
 
 ;--------------------------------------------------------------------------------------------
 .program POSITIVE_CAPTURE_MEASUREBURSTS
@@ -105,12 +93,8 @@ INNER_LOOP:
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
     irq wait 1                       ;trigger NMI to sync first timestamp
 
-.positive_wait_mb_high
-    jmp pin positive_wait_mb_low   ;wait for pin to be LOW first (idle state)
-    jmp positive_wait_mb_high
-
-positive_wait_mb_low
-    jmp pin POST_CAPTURE           ;wait for pin to go HIGH (trigger)
+positive_wait_mb_high:
+    jmp pin positive_wait_mb_high ;wait for pin to be LOW first (idle state)
 
 .wrap_target
 
@@ -139,8 +123,7 @@ LOOP:
     mov x, osr                  ;read loop count
 
 positive_wait_mb_high_2:
-    jmp pin positive_wait_mb_low_2 ;wait for pin to be LOW first (idle state)
-    jmp positive_wait_mb_high_2
+    jmp pin positive_wait_mb_high_2 ;wait for pin to be LOW first (idle state)
 
 positive_wait_mb_low_2:
     jmp pin POST_CAPTURE        ;wait for pin to go HIGH (trigger)
@@ -155,12 +138,9 @@ positive_wait_mb_low_2:
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
     irq wait 1                  ;trigger NMI to sync first timestamp
 
-.negative_wait_mb_low
-    jmp pin negative_wait_mb_high ;wait for pin to be HIGH first (idle state)
+negative_wait_mb_low:
+    jmp pin PRE_CAPTURE         ;wait for pin to be HIGH first (idle state)
     jmp negative_wait_mb_low
-
-negative_wait_mb_high
-    jmp pin PRE_CAPTURE		    ;wait for pin to go LOW (trigger)
 
 PRE_CAPTURE:
 
@@ -193,8 +173,8 @@ negative_wait_mb_low_2:
     jmp negative_wait_mb_low_2
 
 negative_wait_mb_high_2:
-    jmp pin INNER_LOOP          ;wait for pin to go LOW (trigger)
-    jmp negative_wait_mb_high_2
+    jmp pin negative_wait_mb_high_2 ;wait for pin to go LOW (trigger)
+    jmp POST_CAPTURE
 
 ;--------------------------------------------------------------------------------------------
 .program COMPLEX_CAPTURE
@@ -316,6 +296,7 @@ static uint32_t lastPreSize;                //Pre-trigger buffer size
 static uint32_t lastPostSize;               //Post-trigger buffer size
 static uint32_t lastLoopCount;              //Number of loops
 static bool lastTriggerInverted;            //Inverted?
+static bool lastMeasureBursts;
 static uint8_t lastTriggerPin;
 static uint32_t lastStartPosition;
 static bool lastCaptureComplexFast;
@@ -662,9 +643,19 @@ void simple_capture_completed()
     pio_sm_unclaim(capturePIO, sm_Capture);
     
     if(lastTriggerInverted)
-        pio_remove_program(capturePIO, &POSITIVE_CAPTURE_program, captureOffset);
+    {
+        if(lastMeasureBursts)
+            pio_remove_program(capturePIO, &NEGATIVE_CAPTURE_MEASUREBURSTS_program, captureOffset);
+        else
+            pio_remove_program(capturePIO, &NEGATIVE_CAPTURE_program, captureOffset);
+    }
     else
-        pio_remove_program(capturePIO, &NEGATIVE_CAPTURE_program, captureOffset);
+    {
+        if(lastMeasureBursts)
+            pio_remove_program(capturePIO, &POSITIVE_CAPTURE_MEASUREBURSTS_program, captureOffset);
+        else
+            pio_remove_program(capturePIO, &POSITIVE_CAPTURE_program, captureOffset);
+    }
 
 }
 
@@ -1158,6 +1149,7 @@ bool startCaptureSimple(uint32_t freq, uint32_t preLength, uint32_t postLength, 
     lastLoopCount = loopCount;
     lastCapturePinCount = capturePinCount;
     lastTriggerInverted = invertTrigger;
+    lastMeasureBursts = measureBursts;
     lastCaptureComplexFast = false;
     lastCaptureMode = captureMode;
 

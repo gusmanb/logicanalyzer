@@ -24,6 +24,11 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 - You can find all the compiled projects in the [Releases section](https://github.com/gusmanb/logicanalyzer/releases).
 - Latest version: Release 6.0.0.1, 09/02/2025
 
+## Unreleased
+
+- Fixed rising- and falling-edge firmware trigger state machines, including repeated/burst captures.
+- Fixed PIO program cleanup after edge-trigger captures.
+
 # Beta 6.5 available
 
 Wanna try the next version? Check [this discussion](https://github.com/gusmanb/logicanalyzer/discussions/277) :)
