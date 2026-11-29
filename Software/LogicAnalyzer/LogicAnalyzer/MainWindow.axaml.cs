@@ -261,6 +261,19 @@ namespace LogicAnalyzer
                 updateSamplesInDisplay(target, (int)tkInScreen.Value);
         }
 
+        //Changes the visible sample count keeping the sample under the cursor at the same screen position
+        private void zoomAtCursor(int newVisibleSamples, double cursorX)
+        {
+            double oldVisible = tkInScreen.Value;
+            double ratio = sampleViewer.Bounds.Width > 0 ? Math.Clamp(cursorX / sampleViewer.Bounds.Width, 0, 1) : 0;
+            double anchorSample = scrSamplePos.Value + ratio * oldVisible;
+
+            int newFirst = (int)Math.Round(anchorSample - ratio * newVisibleSamples);
+            newFirst = Math.Clamp(newFirst, 0, (int)scrSamplePos.Maximum);
+
+            updateSamplesInDisplay(newFirst, newVisibleSamples);
+        }
+
         private void SampleViewer_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
         {
             if (e.KeyModifiers == KeyModifiers.Shift)
@@ -275,8 +288,7 @@ namespace LogicAnalyzer
                     if (newVal > tkInScreen.Maximum)
                         newVal = (int)tkInScreen.Maximum;
 
-
-                    updateSamplesInDisplay((int)scrSamplePos.Value, newVal);
+                    zoomAtCursor(newVal, e.GetPosition(sampleViewer).X);
                 }
                 else if (e.Delta.Y < 0)
                 {
@@ -286,7 +298,7 @@ namespace LogicAnalyzer
                     if (newVal < tkInScreen.Minimum)
                         newVal = (int)tkInScreen.Minimum;
 
-                    updateSamplesInDisplay((int)scrSamplePos.Value, newVal);
+                    zoomAtCursor(newVal, e.GetPosition(sampleViewer).X);
                 }
             }
             else if (e.KeyModifiers == KeyModifiers.Control)
