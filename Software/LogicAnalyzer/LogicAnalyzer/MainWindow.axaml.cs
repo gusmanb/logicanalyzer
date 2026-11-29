@@ -914,10 +914,10 @@ namespace LogicAnalyzer
 
         private void SampleMarker_UserMarkerSelected(object? sender, UserMarkerEventArgs e)
         {
-            if (e.Position > session.TotalSamples)
+            if (e.Position > session.TotalSamples || e.SecondPosition > session.TotalSamples)
                 return;
 
-            updateUserMarkers(e.Position);
+            updateUserMarkers(e.Position, e.SecondPosition);
         }
 
         private async void SampleMarker_MeasureSamples(object? sender, SamplesEventArgs e)
@@ -1581,10 +1581,10 @@ namespace LogicAnalyzer
             removeRegion(e.Region);
         }
 
-        private void updateUserMarkers(int? Position)
+        private void updateUserMarkers(int? First, int? Second)
         {
             foreach (var display in markerDisplays)
-                display.SetUserMarker(Position);
+                display.SetUserMarkers(First, Second);
         }
 
         private void addRegions(IEnumerable<SampleRegion> regions)

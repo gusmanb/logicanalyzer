@@ -9,6 +9,7 @@ namespace LogicAnalyzer.Interfaces
     internal interface IMarkerDisplay
     {
         int? UserMarker { get; }
-        void SetUserMarker(int? Marker);
+        int? SecondMarker { get; }
+        void SetUserMarkers(int? First, int? Second);
     }
 }

@@ -28,6 +28,7 @@ namespace LogicAnalyzer.Controls
         public int VisibleSamples { get; private set; }
         public int FirstSample { get; private set; }
         public int? UserMarker { get; private set; }
+        public int? SecondMarker { get; private set; }
 
         bool updating = false;
 
@@ -281,12 +282,18 @@ namespace LogicAnalyzer.Controls
             if(!updating)
                 this.InvalidateVisual();
         }
-        public void SetUserMarker(int? UserMarker)
+        public void SetUserMarkers(int? First, int? Second)
         {
-            this.UserMarker = UserMarker;
+            this.UserMarker = First;
+            this.SecondMarker = Second;
 
             if (!updating)
                 this.InvalidateVisual();
+        }
+
+        private bool IsUserMarker(int sample)
+        {
+            return (UserMarker != null && UserMarker == sample) || (SecondMarker != null && SecondMarker == sample);
         }
         #endregion
 
@@ -371,7 +378,7 @@ namespace LogicAnalyzer.Controls
                         }
                     }
 
-                    if(UserMarker != null && UserMarker == curSample)
+                    if (IsUserMarker(curSample))
                         context.DrawLine(GraphicObjectsCache.GetPen(AnalyzerColors.UserLineColor, 2, DashStyle.DashDot), new Point(lineX, 0), new Point(lineX, thisBounds.Height));
 
                     if (curSample == FirstSample)
@@ -433,11 +440,13 @@ namespace LogicAnalyzer.Controls
                         context.DrawLine(pen, new Point(xStart, yLo), new Point(xEnd, yLo));
                 }
 
-                if (UserMarker != null && UserMarker == lastSample)
+                if (IsUserMarker(lastSample))
                 {
                     double lineX = (lastSample - FirstSample) * sampleWidth;
                     context.DrawLine(GraphicObjectsCache.GetPen(AnalyzerColors.UserLineColor, 2, DashStyle.DashDot), new Point(lineX, 0), new Point(lineX, thisBounds.Height));
                 }
+
+                DrawMarkerSpan(context, sampleWidth, thisBounds.Width);
 
                 if (hoverInterval != null && hoverChannel >= 0 && hoverChannel < ChannelCount)
                     DrawEdgeSpan(context, hoverInterval, hoverChannel, visibleChannels[hoverChannel].Samples.Length, channelHeight, sampleWidth, thisBounds.Width);
@@ -460,13 +469,25 @@ namespace LogicAnalyzer.Controls
             double left = Math.Max(x1, 0);
             double right = Math.Min(x2, width);
             double y = chan * channelHeight + channelHeight / 2;
+            DrawSpanArrow(context, left, right, y, leftEdge, rightEdge);
+
+            string label = $"{(span.value ? "High" : "Low")} {span.duration.ToSmallTime()} ({span.end - span.start})";
+
+            if (hoverInfo != null)
+                label += "\n" + hoverInfo;
+            DrawSpanLabel(context, label, left, right, y, chan * channelHeight + 2, width, true);
+        }
+
+        //Draws a <---> line between left and right, with an end tick and arrow head at the ends that are real edges
+        private void DrawSpanArrow(DrawingContext context, double left, double right, double y, bool leftEnd, bool rightEnd)
+        {
             bool heads = right - left > 16;
 
             foreach (var pen in new[] { GraphicObjectsCache.GetPen(Color.FromArgb(200, 0, 0, 0), 4), GraphicObjectsCache.GetPen(Colors.White, 2) })
             {
                 context.DrawLine(pen, new Point(left, y), new Point(right, y));
 
-                if (leftEdge)
+                if (leftEnd)
                 {
                     context.DrawLine(pen, new Point(left, y - 8), new Point(left, y + 8));
 
@@ -477,7 +498,7 @@ namespace LogicAnalyzer.Controls
                     }
                 }
 
-                if (rightEdge)
+                if (rightEnd)
                 {
                     context.DrawLine(pen, new Point(right, y - 8), new Point(right, y + 8));
 
@@ -488,18 +509,45 @@ namespace LogicAnalyzer.Controls
                     }
                 }
             }
+        }
 
-            string label = $"{(span.value ? "High" : "Low")} {span.duration.ToSmallTime()} ({span.end - span.start})";
-
-            if (hoverInfo != null)
-                label += "\n" + hoverInfo;
+        //Draws a text box centered on the span, above or below the given line
+        private void DrawSpanLabel(DrawingContext context, string label, double left, double right, double y, double minY, double width, bool above)
+        {
             var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 12, GraphicObjectsCache.GetBrush(Colors.White));
 
             double textX = Math.Clamp((left + right) / 2 - text.Width / 2, 4, Math.Max(4, width - text.Width - 4));
-            double textY = Math.Max(chan * channelHeight + 2, y - 12 - text.Height);
+            double textY = above ? Math.Max(minY, y - 12 - text.Height) : y + 8;
 
             context.FillRectangle(GraphicObjectsCache.GetBrush(Color.FromArgb(220, 20, 20, 20)), new Rect(textX - 3, textY - 1, text.Width + 6, text.Height + 2));
             context.DrawText(text, new Point(textX, textY));
+        }
+
+        //Draws the time between the two user markers at the top of the viewer
+        private void DrawMarkerSpan(DrawingContext context, double sampleWidth, double width)
+        {
+            if (UserMarker == null || SecondMarker == null || UserMarker == SecondMarker)
+                return;
+
+            int first = Math.Min(UserMarker.Value, SecondMarker.Value);
+            int last = Math.Max(UserMarker.Value, SecondMarker.Value);
+
+            double x1 = (first - FirstSample) * sampleWidth;
+            double x2 = (last - FirstSample) * sampleWidth;
+
+            if (x2 < 0 || x1 > width)
+                return;
+
+            double left = Math.Max(x1, 0);
+            double right = Math.Min(x2, width);
+            double y = 10;
+
+            DrawSpanArrow(context, left, right, y, x1 >= 0, x2 <= width);
+
+            int samples = last - first;
+            double time = samples / (double)sampleFrequency;
+
+            DrawSpanLabel(context, $"Δt {time.ToSmallTime()} ({samples} samples)   1/Δt {(1 / time).ToLargeFrequency()}", left, right, y, 0, width, false);
         }
 
         //Estimates the frequency of the clock-like signal around an interval using consecutive cycles of similar period.
