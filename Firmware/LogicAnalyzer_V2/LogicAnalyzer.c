@@ -91,6 +91,12 @@ bool capturing = false;
 bool blink = false;
 uint32_t blinkCount = 0;
 
+#if defined(BUILD_PICO_2)
+    //Pause between capture status polls and LED blink half period while capturing
+    #define CAPTURE_POLL_MS 5
+    #define CAPTURE_LED_BLINK_MS 1000
+#endif
+
 //Capture request pointer
 CAPTURE_REQUEST* req;
 
@@ -730,6 +736,47 @@ int main()
             }
             else
             {
+                #if defined(BUILD_PICO_2)
+
+                    //Poll quickly, so the host receives the data (and cancel requests are noticed) without waiting seconds.
+                    //The LED keeps blinking at the same 1s rate as the slow polling loop.
+                    static uint32_t lastLedToggle = 0;
+                    static bool ledState = true;
+                    uint32_t now = to_ms_since_boot(get_absolute_time());
+
+                    if(now - lastLedToggle >= CAPTURE_LED_BLINK_MS)
+                    {
+                        lastLedToggle = now;
+                        ledState = !ledState;
+
+                        if(ledState)
+                        {
+                            LED_ON();
+                        }
+                        else
+                        {
+                            LED_OFF();
+                        }
+                    }
+
+                    //Check for cancel request
+                    if(processCancel())
+                    {
+                        //Stop capture
+                        StopCapture();
+                        capturing = false;
+                        LED_ON();
+                    }
+                    else
+                    {
+                        #ifdef SUPPORTS_COMPLEX_TRIGGER
+                        check_fast_interrupt();
+                        #endif
+                        sleep_ms(CAPTURE_POLL_MS);
+                    }
+
+                #else
+
                 LED_OFF();
                 sleep_ms(1000);
 
@@ -749,6 +796,8 @@ int main()
                     #endif
                     sleep_ms(1000);
                 }
+
+                #endif
             }
         }
         else
