@@ -33,6 +33,7 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 - Sample viewer: hovering a clock shows its frequency, period and duty cycle, measured over the consecutive cycles of similar period around the cursor.
 - Pico 2 firmware: capture status is polled every 5 ms instead of every 2 s, so captured data reaches the host about 2 s sooner and cancel requests are noticed immediately.
 - Sample viewer: click the marker bar to place a marker and Ctrl+click to place a second one, the viewer shows the time between both markers (and its inverse as a frequency). Click a marker again to remove it.
+- Abort no longer blocks the application while the device is being stopped; if the device does not answer within 10 seconds an error asks to reconnect the USB cable.
 
 # Beta 6.5 available
 

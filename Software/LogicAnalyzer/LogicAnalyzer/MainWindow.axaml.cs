@@ -1386,13 +1386,23 @@ namespace LogicAnalyzer
 
         }
 
-        private void btnAbort_Click(object? sender, RoutedEventArgs e)
+        private async void btnAbort_Click(object? sender, RoutedEventArgs e)
         {
-            driver?.StopCapture();
+            //StopCapture blocks for a couple of seconds and reopens the serial port, keep it out of the UI thread
+            btnAbort.IsEnabled = false;
+
+            var stopTask = Task.Run(() => driver?.StopCapture());
+
+            if (await Task.WhenAny(stopTask, Task.Delay(10000)) != stopTask)
+            {
+                btnOpenClose.IsEnabled = true;
+                await this.ShowError("Abort", "The device did not answer the abort request in 10 seconds. Reconnect the USB cable and open the device again.");
+                return;
+            }
+
             btnCapture.IsEnabled = true;
             btnRepeat.IsEnabled = true;
             btnOpenClose.IsEnabled = true;
-            btnAbort.IsEnabled = false;
         }
 
         private async Task<bool> BeginCapture()
