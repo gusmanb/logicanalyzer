@@ -520,9 +520,15 @@ namespace LogicAnalyzer.Controls
 
             int CycleLength(int c) => list[c + 1].end - list[c].start;
 
+            //Cycles joining two bursts are not a real period, do not measure across burst boundaries
+            bool CrossesBurst(int c) => Bursts != null && Bursts.Any(b => b > list[c].start && b < list[c + 1].end);
+
+            if (CrossesBurst(cycle))
+                return null;
+
             double reference = CycleLength(cycle);
-            double tolerance = Math.Max(reference * 0.2, 1.5);
-            bool Similar(int c) => Math.Abs(CycleLength(c) - reference) <= tolerance;
+            double tolerance = Math.Max(reference * 0.1, 1.0);
+            bool Similar(int c) => !CrossesBurst(c) && Math.Abs(CycleLength(c) - reference) <= tolerance;
 
             int first = cycle;
             while (first - 2 >= 1 && Similar(first - 2))
