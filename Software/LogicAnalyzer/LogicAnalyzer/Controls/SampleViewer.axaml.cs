@@ -39,6 +39,8 @@ namespace LogicAnalyzer.Controls
 
         interval? hoverInterval = null;
         int hoverChannel = -1;
+        string? hoverInfo = null;
+        int sampleFrequency = 1;
 
         List<SampleRegion> regions = new List<SampleRegion>();
         List<interval[]> intervals = new List<interval[]>();
@@ -162,6 +164,7 @@ namespace LogicAnalyzer.Controls
             {
                 hoverInterval = found;
                 hoverChannel = curChan;
+                hoverInfo = MeasureClock(intervals[idx], Array.IndexOf(intervals[idx], found));
                 this.InvalidateVisual();
             }
         }
@@ -171,6 +174,8 @@ namespace LogicAnalyzer.Controls
             channels = Channels;
             hoverInterval = null;
             hoverChannel = -1;
+            hoverInfo = null;
+            sampleFrequency = Math.Max(SampleFrequency, 1);
 
             ComputeIntervals(SampleFrequency);
 
@@ -485,6 +490,9 @@ namespace LogicAnalyzer.Controls
             }
 
             string label = $"{(span.value ? "High" : "Low")} {span.duration.ToSmallTime()} ({span.end - span.start})";
+
+            if (hoverInfo != null)
+                label += "\n" + hoverInfo;
             var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 12, GraphicObjectsCache.GetBrush(Colors.White));
 
             double textX = Math.Clamp((left + right) / 2 - text.Width / 2, 4, Math.Max(4, width - text.Width - 4));
@@ -492,6 +500,54 @@ namespace LogicAnalyzer.Controls
 
             context.FillRectangle(GraphicObjectsCache.GetBrush(Color.FromArgb(220, 20, 20, 20)), new Rect(textX - 3, textY - 1, text.Width + 6, text.Height + 2));
             context.DrawText(text, new Point(textX, textY));
+        }
+
+        //Estimates the frequency of the clock-like signal around an interval using consecutive cycles of similar period.
+        //The first and last intervals are skipped, as one of their edges lies outside the capture.
+        private string? MeasureClock(interval[] list, int index)
+        {
+            if (index < 0)
+                return null;
+
+            //A cycle is two consecutive intervals (high+low or low+high), starting at cycle
+            int cycle = index;
+
+            if (cycle + 1 > list.Length - 2)
+                cycle--;
+
+            if (cycle < 1)
+                return null;
+
+            int CycleLength(int c) => list[c + 1].end - list[c].start;
+
+            double reference = CycleLength(cycle);
+            double tolerance = Math.Max(reference * 0.2, 1.5);
+            bool Similar(int c) => Math.Abs(CycleLength(c) - reference) <= tolerance;
+
+            int first = cycle;
+            while (first - 2 >= 1 && Similar(first - 2))
+                first -= 2;
+
+            int last = cycle;
+            while (last + 3 <= list.Length - 2 && Similar(last + 2))
+                last += 2;
+
+            int count = (last - first) / 2 + 1;
+
+            //A single cycle says nothing about a clock, show the frequency only when the period repeats
+            if (count < 2)
+                return null;
+            double span = list[last + 1].end - list[first].start;
+            double period = span / count;
+
+            double highSamples = 0;
+            for (int c = first; c <= last; c += 2)
+                highSamples += list[c].value ? list[c].end - list[c].start : list[c + 1].end - list[c + 1].start;
+
+            double frequency = sampleFrequency / period;
+            double duty = highSamples / span * 100;
+
+            return $"f ≈ {frequency.ToLargeFrequency()}  T {(period / sampleFrequency).ToSmallTime()}  duty {duty:0}%  ({count} cycles)";
         }
 
         struct channelRenderStatus
