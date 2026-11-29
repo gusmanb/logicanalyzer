@@ -1309,6 +1309,8 @@ namespace LogicAnalyzer
 
         void RefreshPorts()
         {
+            //Keep the current selection across refreshes
+            var previousPort = (ddPorts.SelectedItem as PortItem)?.Port;
 
             var devices = DeviceDetector.Detect();
             var ports = SerialPort.GetPortNames().ToList();
@@ -1334,7 +1336,11 @@ namespace LogicAnalyzer
             ddPorts.ItemsSource = null;
             ddPorts.ItemsSource = portItems.ToArray();
 
-            
+            //Select the previous port if it is still there, Autodetect otherwise (only listed in Windows and Linux)
+            var selected = portItems.FirstOrDefault(p => p.Port == previousPort) ?? portItems.FirstOrDefault(p => p.Port == "Autodetect");
+
+            if (selected != null)
+                ddPorts.SelectedItem = selected;
         }
 
         private async void btnRepeat_Click(object? sender, RoutedEventArgs e)
