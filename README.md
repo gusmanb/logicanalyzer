@@ -28,6 +28,7 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 
 - Fixed rising- and falling-edge firmware trigger state machines, including repeated/burst captures.
 - Fixed PIO program cleanup after edge-trigger captures.
+- Sample viewer: drag with the left mouse button to pan the capture; hovering a pulse shows a `<--->` span between its edges with state and duration.
 
 # Beta 6.5 available
 

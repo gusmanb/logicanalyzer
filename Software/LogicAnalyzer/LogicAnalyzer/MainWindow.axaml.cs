@@ -83,6 +83,7 @@ namespace LogicAnalyzer
             samplePreviewer.PinnedChanged += SamplePreviewer_PinnedChanged;
 
             sampleViewer.PointerWheelChanged += SampleViewer_PointerWheelChanged;
+            sampleViewer.PanRequested += SampleViewer_PanRequested;
             tkInScreen.PointerWheelChanged += TkInScreen_PointerWheelChanged;
             scrSamplePos.PointerWheelChanged += ScrSamplePos_PointerWheelChanged;
             samplePreviewer.PointerWheelChanged += ScrSamplePos_PointerWheelChanged;
@@ -250,6 +251,14 @@ namespace LogicAnalyzer
 
                 updateSamplesInDisplay(newVal, (int)tkInScreen.Value);
             }
+        }
+
+        private void SampleViewer_PanRequested(object? sender, int firstSample)
+        {
+            int target = Math.Clamp(firstSample, 0, (int)scrSamplePos.Maximum);
+
+            if (target != (int)scrSamplePos.Value)
+                updateSamplesInDisplay(target, (int)tkInScreen.Value);
         }
 
         private void SampleViewer_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
