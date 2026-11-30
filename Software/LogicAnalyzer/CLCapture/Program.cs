@@ -44,7 +44,7 @@ async Task<int> Capture(CLCaptureOptions opts)
 
     string ext = Path.GetExtension(opts.OutputFile).ToLower();
 
-    if (ext != ".csv" || ext != ".lac")
+    if (ext != ".csv" && ext != ".lac")
     {
         Console.WriteLine("Unsupported output file type. Must be .csv or .lac.");
         return -1;
