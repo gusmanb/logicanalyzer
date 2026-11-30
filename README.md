@@ -26,7 +26,7 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 
 ## Release 6.1.1.0 (29/11/2026)
 
-- Fixed rising- and falling-edge firmware trigger state machines, including repeated/burst captures.
+- Fixed rising- and falling-edge firmware trigger state machines: the edge is now awaited before the first capture. Burst rearm is unchanged: the next burst starts immediately while the trigger condition still holds.
 - Fixed PIO program cleanup after edge-trigger captures.
 - Sample viewer: drag with the left mouse button to pan the capture; hovering a pulse shows a `<--->` span between its edges with state and duration.
 - Sample viewer: Shift+mouse wheel zoom now keeps the sample under the cursor in place instead of zooming from the start of the view.

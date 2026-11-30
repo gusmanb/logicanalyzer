@@ -33,12 +33,9 @@ LOOP:
 
     mov x, osr                  ;read loop count
 
-positive_wait_high_2:
-    jmp pin positive_wait_high_2 ;wait for pin to be LOW first (idle state)
-
-positive_wait_low_2:
-    jmp pin POST_CAPTURE        ;wait for pin to go HIGH (trigger)
-    jmp positive_wait_low_2
+positive_rearm:
+    jmp pin POST_CAPTURE        ;rearm: start next burst at once if the pin is still HIGH
+    jmp positive_rearm
 
 ;--------------------------------------------------------------------------------------------
 .program NEGATIVE_CAPTURE
@@ -76,12 +73,8 @@ LOOP:
 
     mov x, osr                  ;read loop count
 
-negative_wait_low_2:
-    jmp pin negative_wait_high_2 ;wait for pin to be HIGH first (idle state)
-    jmp negative_wait_low_2
-
-negative_wait_high_2:
-    jmp pin negative_wait_high_2 ;wait for pin to go LOW (trigger)
+negative_rearm:
+    jmp pin negative_rearm      ;rearm: wait while pin is HIGH, start next burst at once when it is LOW
     jmp POST_CAPTURE
 
 ;--------------------------------------------------------------------------------------------
@@ -122,12 +115,9 @@ LOOP:
     irq 1                       ;trigger NMI on the CPU to capture burst timestamp
     mov x, osr                  ;read loop count
 
-positive_wait_mb_high_2:
-    jmp pin positive_wait_mb_high_2 ;wait for pin to be LOW first (idle state)
-
-positive_wait_mb_low_2:
-    jmp pin POST_CAPTURE        ;wait for pin to go HIGH (trigger)
-    jmp positive_wait_mb_low_2
+positive_rearm_mb:
+    jmp pin POST_CAPTURE        ;rearm: start next burst at once if the pin is still HIGH
+    jmp positive_rearm_mb
 
 ;--------------------------------------------------------------------------------------------
 .program NEGATIVE_CAPTURE_MEASUREBURSTS
@@ -168,12 +158,8 @@ LOOP:
     irq 1                       ;trigger NMI on the CPU to capture burst timestamp
     mov x, osr                  ;read loop count
 
-negative_wait_mb_low_2:
-    jmp pin negative_wait_mb_high_2 ;wait for pin to be HIGH first (idle state)
-    jmp negative_wait_mb_low_2
-
-negative_wait_mb_high_2:
-    jmp pin negative_wait_mb_high_2 ;wait for pin to go LOW (trigger)
+negative_rearm_mb:
+    jmp pin negative_rearm_mb   ;rearm: wait while pin is HIGH, start next burst at once when it is LOW
     jmp POST_CAPTURE
 
 ;--------------------------------------------------------------------------------------------
