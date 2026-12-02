@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using LogicAnalyzer.Classes;
 
 namespace LogicAnalyzer.Dialogs
 {
@@ -7,6 +8,7 @@ namespace LogicAnalyzer.Dialogs
         public SplashScreen()
         {
             InitializeComponent();
+            txtVersion.Text = $"V{AppVersion.Short}";
         }
     }
 }

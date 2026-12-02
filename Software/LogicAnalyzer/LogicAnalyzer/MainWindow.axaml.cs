@@ -62,6 +62,7 @@ namespace LogicAnalyzer
         {
             Instance = this;
             InitializeComponent();
+            Title = AppVersion.Title;
             btnRefresh.Click += btnRefresh_Click;
             btnOpenClose.Click += btnOpenClose_Click;
             btnRepeat.Click += btnRepeat_Click;
@@ -81,10 +82,10 @@ namespace LogicAnalyzer
             sampleMarker.SamplesDeleted += SampleMarker_SamplesDeleted;
 
             samplePreviewer.PinnedChanged += SamplePreviewer_PinnedChanged;
-
             samplePreviewer.JumpRequested += SamplePreviewer_JumpRequested;
             samplePreviewer.PointerEntered += SamplePreviewer_PointerEnter;
             samplePreviewer.PointerExited += ScrSamplePos_PointerLeave;
+
             sampleViewer.PointerWheelChanged += SampleViewer_PointerWheelChanged;
             sampleViewer.PanRequested += SampleViewer_PanRequested;
             tkInScreen.PointerWheelChanged += TkInScreen_PointerWheelChanged;
@@ -1462,7 +1463,6 @@ namespace LogicAnalyzer
             tmrHideSamples.Change(Timeout.Infinite, Timeout.Infinite);
             samplePreviewer.IsVisible = true;
         }
-        private void scrSamplePos_ValueChanged(object? sender, ScrollEventArgs e)
         private void SamplePreviewer_PointerEnter(object? sender, Avalonia.Input.PointerEventArgs e)
         {
             //Keep the previewer open while the mouse is on it, so it can be clicked
@@ -1477,6 +1477,7 @@ namespace LogicAnalyzer
 
             updateSamplesInDisplay(first, visible);
         }
+        private void scrSamplePos_ValueChanged(object? sender, ScrollEventArgs e)
         {
             updateSampleDisplays();
         }

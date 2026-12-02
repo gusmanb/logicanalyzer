@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using LogicAnalyzer.Classes;
 using LogicAnalyzer.Extensions;
 using System.Diagnostics;
 using System.IO.Packaging;
@@ -12,7 +13,7 @@ namespace LogicAnalyzer.Dialogs
         public AboutDialog()
         {
             InitializeComponent();
-            txtVersion.Text = $"Version {GetAppVersion()}";
+            txtVersion.Text = $"Version {AppVersion.Short}";
             btnLicense.Click += BtnLicense_Click;
             lnkWebSite.Click += LnkWebSite_Click;
         }
@@ -69,9 +70,5 @@ namespace LogicAnalyzer.Dialogs
             }
         }
 
-        static string GetAppVersion()
-        {
-            return Assembly.GetEntryAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
-        }
     }
 }

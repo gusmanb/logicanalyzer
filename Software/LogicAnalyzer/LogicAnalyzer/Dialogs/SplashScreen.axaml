@@ -10,6 +10,10 @@
         SystemDecorations="None"
 		    Topmost="True">
   <Border BorderBrush="Black" BorderThickness="2">
-    <Image Source="/Assets/Logo.png"></Image>
+    <Grid>
+      <Image Source="/Assets/Logo.png"></Image>
+      <TextBlock Name="txtVersion" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,10"
+                 FontSize="46" FontWeight="SemiBold" Foreground="White"></TextBlock>
+    </Grid>
   </Border>
 </Window>

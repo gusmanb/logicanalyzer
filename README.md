@@ -36,6 +36,7 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 - Abort no longer blocks the application while the device is being stopped; if the device does not answer within 10 seconds an error asks to reconnect the USB cable.
 - Autodetect is selected by default in the device list (Windows and Linux); refreshing the list keeps the selected port.
 - Sample previewer (shown when hovering the horizontal scrollbar): click it to jump to that position, or hold the left button and drag to move through the capture.
+- The version shown in the window title, the splash screen and the About dialog (major and minor) now comes from the `Version` property of `LogicAnalyzer.csproj`, so it is changed in a single place.
 
 # Beta 6.5 available
 
