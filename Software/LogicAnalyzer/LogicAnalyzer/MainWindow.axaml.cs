@@ -82,6 +82,9 @@ namespace LogicAnalyzer
 
             samplePreviewer.PinnedChanged += SamplePreviewer_PinnedChanged;
 
+            samplePreviewer.JumpRequested += SamplePreviewer_JumpRequested;
+            samplePreviewer.PointerEntered += SamplePreviewer_PointerEnter;
+            samplePreviewer.PointerExited += ScrSamplePos_PointerLeave;
             sampleViewer.PointerWheelChanged += SampleViewer_PointerWheelChanged;
             sampleViewer.PanRequested += SampleViewer_PanRequested;
             tkInScreen.PointerWheelChanged += TkInScreen_PointerWheelChanged;
@@ -1460,6 +1463,20 @@ namespace LogicAnalyzer
             samplePreviewer.IsVisible = true;
         }
         private void scrSamplePos_ValueChanged(object? sender, ScrollEventArgs e)
+        private void SamplePreviewer_PointerEnter(object? sender, Avalonia.Input.PointerEventArgs e)
+        {
+            //Keep the previewer open while the mouse is on it, so it can be clicked
+            tmrHideSamples.Change(Timeout.Infinite, Timeout.Infinite);
+        }
+
+        private void SamplePreviewer_JumpRequested(object? sender, int sample)
+        {
+            //Center the visible area on the clicked sample
+            int visible = (int)tkInScreen.Value;
+            int first = Math.Clamp(sample - visible / 2, 0, (int)scrSamplePos.Maximum);
+
+            updateSamplesInDisplay(first, visible);
+        }
         {
             updateSampleDisplays();
         }

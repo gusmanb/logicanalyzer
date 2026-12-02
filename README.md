@@ -35,6 +35,7 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 - Sample viewer: click the marker bar to place a marker and Ctrl+click to place a second one, the viewer shows the time between both markers (and its inverse as a frequency). Click a marker again to remove it.
 - Abort no longer blocks the application while the device is being stopped; if the device does not answer within 10 seconds an error asks to reconnect the USB cable.
 - Autodetect is selected by default in the device list (Windows and Linux); refreshing the list keeps the selected port.
+- Sample previewer (shown when hovering the horizontal scrollbar): click it to jump to that position, or hold the left button and drag to move through the capture.
 
 # Beta 6.5 available
 

@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using LogicAnalyzer.Classes;
@@ -24,12 +25,55 @@ namespace LogicAnalyzer.Controls
 
         public event EventHandler<PinnedEventArgs>? PinnedChanged;
 
+        //Requests to show the area centered on a sample, raised on click and while dragging
+        public event EventHandler<int>? JumpRequested;
+
+        bool dragging = false;
+
         bool pinned = false;
         public bool Pinned { get { return pinned; } }
 
         public SamplePreviewer()
         {
             InitializeComponent();
+            PointerPressed += SamplePreviewer_PointerPressed;
+            PointerMoved += SamplePreviewer_PointerMoved;
+            PointerReleased += SamplePreviewer_PointerReleased;
+            PointerCaptureLost += (s, e) => dragging = false;
+        }
+
+        private void RequestJump(Point position)
+        {
+            if (sampleCount == 0 || Bounds.Width <= 0)
+                return;
+
+            double ratio = Math.Clamp(position.X / Bounds.Width, 0, 1);
+            JumpRequested?.Invoke(this, (int)Math.Round(ratio * (sampleCount - 1)));
+        }
+
+        private void SamplePreviewer_PointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            dragging = true;
+            e.Pointer.Capture(this);
+            RequestJump(e.GetPosition(this));
+        }
+
+        private void SamplePreviewer_PointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (dragging)
+                RequestJump(e.GetPosition(this));
+        }
+
+        private void SamplePreviewer_PointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!dragging)
+                return;
+
+            dragging = false;
+            e.Pointer.Capture(null);
         }
 
         public void UpdateSamples(AnalyzerChannel[] Channels, int SampleCount)
@@ -127,6 +171,9 @@ namespace LogicAnalyzer.Controls
 
         private void TextBlock_PointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
         {
+            //The pin button must not also move the view
+            e.Handled = true;
+
             pinned = !pinned;
             lblPin.Text = pinned ? "" : "";
 
