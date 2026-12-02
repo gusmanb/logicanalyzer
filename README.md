@@ -22,7 +22,12 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 
 ## Downloads
 - You can find all the compiled projects in the [Releases section](https://github.com/gusmanb/logicanalyzer/releases).
-- Latest version: Release 6.1.1.0, 29/11/2026
+- Latest version: Release 6.1.2.3, 02/12/2026
+
+## Release 6.1.2.3 (02/12/2026)
+
+- Sample previewer (shown when hovering the horizontal scrollbar): click it to jump to that position, or hold the left button and drag to move through the capture.
+- The version shown in the window title, the splash screen and the About dialog (major and minor) now comes from the `Version` property of `LogicAnalyzer.csproj`, so it is changed in a single place.
 
 ## Release 6.1.1.0 (29/11/2026)
 
@@ -35,8 +40,6 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 - Sample viewer: click the marker bar to place a marker and Ctrl+click to place a second one, the viewer shows the time between both markers (and its inverse as a frequency). Click a marker again to remove it.
 - Abort no longer blocks the application while the device is being stopped; if the device does not answer within 10 seconds an error asks to reconnect the USB cable.
 - Autodetect is selected by default in the device list (Windows and Linux); refreshing the list keeps the selected port.
-- Sample previewer (shown when hovering the horizontal scrollbar): click it to jump to that position, or hold the left button and drag to move through the capture.
-- The version shown in the window title, the splash screen and the About dialog (major and minor) now comes from the `Version` property of `LogicAnalyzer.csproj`, so it is changed in a single place.
 
 # Beta 6.5 available
 
