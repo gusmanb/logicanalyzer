@@ -67,6 +67,7 @@ namespace LogicAnalyzer.Controls
         SampleRegion? selectedRegion = null;
 
         int? userMarker = null;
+        int? userMarker2 = null;
         int mnuSample = 0;
         bool samplesCopied = false;
         bool updating = false;
@@ -163,6 +164,12 @@ namespace LogicAnalyzer.Controls
             }
         }
 
+
+        private void NotifyMarkers()
+        {
+            if (this.UserMarkerSelected != null)
+                this.UserMarkerSelected(this, new UserMarkerEventArgs { Position = userMarker, SecondPosition = userMarker2 });
+        }
         public void BeginUpdate()
         {
             updating = true;
@@ -438,11 +445,19 @@ namespace LogicAnalyzer.Controls
                         {
                             selectedSamples = null;
 
+                            //Ctrl+click places (or removes) the second marker, the viewer shows the time between both markers
+                            if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                            {
+                                userMarker2 = userMarker2 == ovrSample ? null : ovrSample;
+                                NotifyMarkers();
+                                this.InvalidateVisual();
+                                return;
+                            }
+
                             if (userMarker != null && userMarker == ovrSample)
                             {
                                 userMarker = null;
-                                if (this.UserMarkerSelected != null)
-                                    this.UserMarkerSelected(this, new UserMarkerEventArgs { Position = null });
+                                NotifyMarkers();
                                 this.InvalidateVisual();
                                 return;
                             }
@@ -451,27 +466,27 @@ namespace LogicAnalyzer.Controls
                             {
                                 selectedSamples = new SelectedSamples { FirstSample = userMarker.Value, LastSample = ovrSample };
                                 userMarker = null;
-                                if (this.UserMarkerSelected != null)
-                                    this.UserMarkerSelected(this, new UserMarkerEventArgs { Position = null });
+                                userMarker2 = null;
+                                NotifyMarkers();
                                 this.InvalidateVisual();
                                 return;
                             }
 
                             if (this.UserMarkerSelected != null)
                             {
-                                this.UserMarkerSelected(this, new UserMarkerEventArgs { Position = ovrSample });
                                 userMarker = ovrSample;
+                                NotifyMarkers();
                                 this.InvalidateVisual();
                                 return;
                             }
                         }
                         else
                         {
-                            if (userMarker != null)
+                            if (userMarker != null || userMarker2 != null)
                             {
                                 userMarker = null;
-                                if (this.UserMarkerSelected != null)
-                                    this.UserMarkerSelected(this, new UserMarkerEventArgs { Position = null });
+                                userMarker2 = null;
+                                NotifyMarkers();
                                 this.InvalidateVisual();
                                 return;
                             }

@@ -22,7 +22,24 @@ Beware, the documentation is a bit outdated, I will try this summer to upgrade e
 
 ## Downloads
 - You can find all the compiled projects in the [Releases section](https://github.com/gusmanb/logicanalyzer/releases).
-- Latest version: Release 6.0.0.1, 09/02/2025
+- Latest version: Release 6.1.2.3, 02/12/2026
+
+## Release 6.1.2.3 (02/12/2026)
+
+- Sample previewer (shown when hovering the horizontal scrollbar): click it to jump to that position, or hold the left button and drag to move through the capture.
+- The version shown in the window title, the splash screen and the About dialog (major and minor) now comes from the `Version` property of `LogicAnalyzer.csproj`, so it is changed in a single place.
+
+## Release 6.1.1.0 (29/11/2026)
+
+- Fixed rising- and falling-edge firmware trigger state machines: the edge is now awaited before the first capture. Burst rearm is unchanged: the next burst starts immediately while the trigger condition still holds.
+- Fixed PIO program cleanup after edge-trigger captures.
+- Sample viewer: drag with the left mouse button to pan the capture; hovering a pulse shows a `<--->` span between its edges with state and duration.
+- Sample viewer: Shift+mouse wheel zoom now keeps the sample under the cursor in place instead of zooming from the start of the view.
+- Sample viewer: hovering a clock shows its frequency, period and duty cycle, measured over the consecutive cycles of similar period around the cursor.
+- Pico 2 firmware: capture status is polled every 5 ms instead of every 2 s, so captured data reaches the host about 2 s sooner and cancel requests are noticed immediately.
+- Sample viewer: click the marker bar to place a marker and Ctrl+click to place a second one, the viewer shows the time between both markers (and its inverse as a frequency). Click a marker again to remove it.
+- Abort no longer blocks the application while the device is being stopped; if the device does not answer within 10 seconds an error asks to reconnect the USB cable.
+- Autodetect is selected by default in the device list (Windows and Linux); refreshing the list keeps the selected port.
 
 # Beta 6.5 available
 

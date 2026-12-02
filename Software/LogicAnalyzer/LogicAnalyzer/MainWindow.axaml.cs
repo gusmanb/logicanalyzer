@@ -62,6 +62,7 @@ namespace LogicAnalyzer
         {
             Instance = this;
             InitializeComponent();
+            Title = AppVersion.Title;
             btnRefresh.Click += btnRefresh_Click;
             btnOpenClose.Click += btnOpenClose_Click;
             btnRepeat.Click += btnRepeat_Click;
@@ -81,8 +82,12 @@ namespace LogicAnalyzer
             sampleMarker.SamplesDeleted += SampleMarker_SamplesDeleted;
 
             samplePreviewer.PinnedChanged += SamplePreviewer_PinnedChanged;
+            samplePreviewer.JumpRequested += SamplePreviewer_JumpRequested;
+            samplePreviewer.PointerEntered += SamplePreviewer_PointerEnter;
+            samplePreviewer.PointerExited += ScrSamplePos_PointerLeave;
 
             sampleViewer.PointerWheelChanged += SampleViewer_PointerWheelChanged;
+            sampleViewer.PanRequested += SampleViewer_PanRequested;
             tkInScreen.PointerWheelChanged += TkInScreen_PointerWheelChanged;
             scrSamplePos.PointerWheelChanged += ScrSamplePos_PointerWheelChanged;
             samplePreviewer.PointerWheelChanged += ScrSamplePos_PointerWheelChanged;
@@ -252,6 +257,27 @@ namespace LogicAnalyzer
             }
         }
 
+        private void SampleViewer_PanRequested(object? sender, int firstSample)
+        {
+            int target = Math.Clamp(firstSample, 0, (int)scrSamplePos.Maximum);
+
+            if (target != (int)scrSamplePos.Value)
+                updateSamplesInDisplay(target, (int)tkInScreen.Value);
+        }
+
+        //Changes the visible sample count keeping the sample under the cursor at the same screen position
+        private void zoomAtCursor(int newVisibleSamples, double cursorX)
+        {
+            double oldVisible = tkInScreen.Value;
+            double ratio = sampleViewer.Bounds.Width > 0 ? Math.Clamp(cursorX / sampleViewer.Bounds.Width, 0, 1) : 0;
+            double anchorSample = scrSamplePos.Value + ratio * oldVisible;
+
+            int newFirst = (int)Math.Round(anchorSample - ratio * newVisibleSamples);
+            newFirst = Math.Clamp(newFirst, 0, (int)scrSamplePos.Maximum);
+
+            updateSamplesInDisplay(newFirst, newVisibleSamples);
+        }
+
         private void SampleViewer_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
         {
             if (e.KeyModifiers == KeyModifiers.Shift)
@@ -266,8 +292,7 @@ namespace LogicAnalyzer
                     if (newVal > tkInScreen.Maximum)
                         newVal = (int)tkInScreen.Maximum;
 
-
-                    updateSamplesInDisplay((int)scrSamplePos.Value, newVal);
+                    zoomAtCursor(newVal, e.GetPosition(sampleViewer).X);
                 }
                 else if (e.Delta.Y < 0)
                 {
@@ -277,7 +302,7 @@ namespace LogicAnalyzer
                     if (newVal < tkInScreen.Minimum)
                         newVal = (int)tkInScreen.Minimum;
 
-                    updateSamplesInDisplay((int)scrSamplePos.Value, newVal);
+                    zoomAtCursor(newVal, e.GetPosition(sampleViewer).X);
                 }
             }
             else if (e.KeyModifiers == KeyModifiers.Control)
@@ -893,10 +918,10 @@ namespace LogicAnalyzer
 
         private void SampleMarker_UserMarkerSelected(object? sender, UserMarkerEventArgs e)
         {
-            if (e.Position > session.TotalSamples)
+            if (e.Position > session.TotalSamples || e.SecondPosition > session.TotalSamples)
                 return;
 
-            updateUserMarkers(e.Position);
+            updateUserMarkers(e.Position, e.SecondPosition);
         }
 
         private async void SampleMarker_MeasureSamples(object? sender, SamplesEventArgs e)
@@ -1288,6 +1313,8 @@ namespace LogicAnalyzer
 
         void RefreshPorts()
         {
+            //Keep the current selection across refreshes
+            var previousPort = (ddPorts.SelectedItem as PortItem)?.Port;
 
             var devices = DeviceDetector.Detect();
             var ports = SerialPort.GetPortNames().ToList();
@@ -1313,7 +1340,11 @@ namespace LogicAnalyzer
             ddPorts.ItemsSource = null;
             ddPorts.ItemsSource = portItems.ToArray();
 
-            
+            //Select the previous port if it is still there, Autodetect otherwise (only listed in Windows and Linux)
+            var selected = portItems.FirstOrDefault(p => p.Port == previousPort) ?? portItems.FirstOrDefault(p => p.Port == "Autodetect");
+
+            if (selected != null)
+                ddPorts.SelectedItem = selected;
         }
 
         private async void btnRepeat_Click(object? sender, RoutedEventArgs e)
@@ -1365,13 +1396,23 @@ namespace LogicAnalyzer
 
         }
 
-        private void btnAbort_Click(object? sender, RoutedEventArgs e)
+        private async void btnAbort_Click(object? sender, RoutedEventArgs e)
         {
-            driver?.StopCapture();
+            //StopCapture blocks for a couple of seconds and reopens the serial port, keep it out of the UI thread
+            btnAbort.IsEnabled = false;
+
+            var stopTask = Task.Run(() => driver?.StopCapture());
+
+            if (await Task.WhenAny(stopTask, Task.Delay(10000)) != stopTask)
+            {
+                btnOpenClose.IsEnabled = true;
+                await this.ShowError("Abort", "The device did not answer the abort request in 10 seconds. Reconnect the USB cable and open the device again.");
+                return;
+            }
+
             btnCapture.IsEnabled = true;
             btnRepeat.IsEnabled = true;
             btnOpenClose.IsEnabled = true;
-            btnAbort.IsEnabled = false;
         }
 
         private async Task<bool> BeginCapture()
@@ -1421,6 +1462,20 @@ namespace LogicAnalyzer
         {
             tmrHideSamples.Change(Timeout.Infinite, Timeout.Infinite);
             samplePreviewer.IsVisible = true;
+        }
+        private void SamplePreviewer_PointerEnter(object? sender, Avalonia.Input.PointerEventArgs e)
+        {
+            //Keep the previewer open while the mouse is on it, so it can be clicked
+            tmrHideSamples.Change(Timeout.Infinite, Timeout.Infinite);
+        }
+
+        private void SamplePreviewer_JumpRequested(object? sender, int sample)
+        {
+            //Center the visible area on the clicked sample
+            int visible = (int)tkInScreen.Value;
+            int first = Math.Clamp(sample - visible / 2, 0, (int)scrSamplePos.Maximum);
+
+            updateSamplesInDisplay(first, visible);
         }
         private void scrSamplePos_ValueChanged(object? sender, ScrollEventArgs e)
         {
@@ -1560,10 +1615,10 @@ namespace LogicAnalyzer
             removeRegion(e.Region);
         }
 
-        private void updateUserMarkers(int? Position)
+        private void updateUserMarkers(int? First, int? Second)
         {
             foreach (var display in markerDisplays)
-                display.SetUserMarker(Position);
+                display.SetUserMarkers(First, Second);
         }
 
         private void addRegions(IEnumerable<SampleRegion> regions)

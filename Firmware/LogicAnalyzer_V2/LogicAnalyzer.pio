@@ -19,6 +19,9 @@ LOOP:
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
 
+positive_wait_high:
+    jmp pin positive_wait_high  ;wait for pin to be LOW first (idle state)
+
 .wrap_target
 
     in pins 32			        ;read sample
@@ -43,10 +46,9 @@ LOOP:
 
     mov x, osr                  ;read loop count
 
-INNER_LOOP:
-
-    jmp pin POST_CAPTURE        ;wait for trigger
-    jmp INNER_LOOP
+positive_rearm:
+    jmp pin POST_CAPTURE        ;rearm: start next burst at once if the pin is still HIGH
+    jmp positive_rearm
 
 ;--------------------------------------------------------------------------------------------
 .program NEGATIVE_CAPTURE
@@ -55,6 +57,10 @@ INNER_LOOP:
     out y 32    		        ;read loop count
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
+
+negative_wait_low:
+    jmp pin PRE_CAPTURE         ;wait for pin to be HIGH first (idle state)
+    jmp negative_wait_low
 
 PRE_CAPTURE:
 
@@ -80,10 +86,9 @@ LOOP:
 
     mov x, osr                  ;read loop count
 
-INNER_LOOP:
-    jmp pin INNER_LOOP          ;wait for trigger
-
-.wrap
+negative_rearm:
+    jmp pin negative_rearm      ;rearm: wait while pin is HIGH, start next burst at once when it is LOW
+    jmp POST_CAPTURE
 
 ;--------------------------------------------------------------------------------------------
 .program POSITIVE_CAPTURE_MEASUREBURSTS
@@ -93,6 +98,9 @@ INNER_LOOP:
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
     irq wait 1                       ;trigger NMI to sync first timestamp
+
+positive_wait_mb_high:
+    jmp pin positive_wait_mb_high ;wait for pin to be LOW first (idle state)
 
 .wrap_target
 
@@ -120,10 +128,9 @@ LOOP:
     irq 1                       ;trigger NMI on the CPU to capture burst timestamp
     mov x, osr                  ;read loop count
 
-INNER_LOOP:
-
-    jmp pin POST_CAPTURE        ;wait for trigger
-    jmp INNER_LOOP
+positive_rearm_mb:
+    jmp pin POST_CAPTURE        ;rearm: start next burst at once if the pin is still HIGH
+    jmp positive_rearm_mb
 
 ;--------------------------------------------------------------------------------------------
 .program NEGATIVE_CAPTURE_MEASUREBURSTS
@@ -133,6 +140,10 @@ INNER_LOOP:
     pull
     mov x, osr                  ;read capture length (use MOV instead of PULL so we can MOV it again on each loop)
     irq wait 1                  ;trigger NMI to sync first timestamp
+
+negative_wait_mb_low:
+    jmp pin PRE_CAPTURE         ;wait for pin to be HIGH first (idle state)
+    jmp negative_wait_mb_low
 
 PRE_CAPTURE:
 
@@ -160,10 +171,9 @@ LOOP:
     irq 1                       ;trigger NMI on the CPU to capture burst timestamp
     mov x, osr                  ;read loop count
 
-INNER_LOOP:
-    jmp pin INNER_LOOP          ;wait for trigger
-
-.wrap
+negative_rearm_mb:
+    jmp pin negative_rearm_mb   ;rearm: wait while pin is HIGH, start next burst at once when it is LOW
+    jmp POST_CAPTURE
 
 ;--------------------------------------------------------------------------------------------
 .program COMPLEX_CAPTURE

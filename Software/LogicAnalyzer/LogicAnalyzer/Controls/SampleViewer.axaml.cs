@@ -13,6 +13,7 @@ using SharedDriver;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 
 namespace LogicAnalyzer.Controls
@@ -27,8 +28,20 @@ namespace LogicAnalyzer.Controls
         public int VisibleSamples { get; private set; }
         public int FirstSample { get; private set; }
         public int? UserMarker { get; private set; }
+        public int? SecondMarker { get; private set; }
 
         bool updating = false;
+
+        public event EventHandler<int>? PanRequested;
+
+        bool dragging = false;
+        double dragStartX;
+        int dragStartFirst;
+
+        interval? hoverInterval = null;
+        int hoverChannel = -1;
+        string? hoverInfo = null;
+        int sampleFrequency = 1;
 
         List<SampleRegion> regions = new List<SampleRegion>();
         List<interval[]> intervals = new List<interval[]>();
@@ -44,65 +57,126 @@ namespace LogicAnalyzer.Controls
         public SampleViewer()
         {
             InitializeComponent();
-            this.PointerMoved += SampleViewer_PointerMoved; ; 
+            this.PointerMoved += SampleViewer_PointerMoved;
+            this.PointerPressed += SampleViewer_PointerPressed;
+            this.PointerReleased += SampleViewer_PointerReleased;
+            this.PointerCaptureLost += SampleViewer_PointerCaptureLost;
+            this.PointerExited += SampleViewer_PointerExited;
+        }
+
+        private void SampleViewer_PointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (VisibleSamples == 0 || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            dragging = true;
+            dragStartX = e.GetPosition(this).X;
+            dragStartFirst = FirstSample;
+            e.Pointer.Capture(this);
+            this.Cursor = new Cursor(StandardCursorType.SizeWestEast);
+            ClearHover();
+        }
+
+        private void SampleViewer_PointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            EndDrag();
+        }
+
+        private void SampleViewer_PointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+        {
+            EndDrag();
+        }
+
+        private void SampleViewer_PointerExited(object? sender, PointerEventArgs e)
+        {
+            if (!dragging)
+                ClearHover();
+        }
+
+        private void EndDrag()
+        {
+            if (!dragging)
+                return;
+
+            dragging = false;
+            this.Cursor = null;
+        }
+
+        private void ClearHover()
+        {
+            if (hoverInterval == null)
+                return;
+
+            hoverInterval = null;
+            hoverChannel = -1;
+            this.InvalidateVisual();
         }
 
         private void SampleViewer_PointerMoved(object? sender, PointerEventArgs e)
         {
-            if (intervals.Count == 0 || channels == null)
+            if (VisibleSamples == 0)
                 return;
 
             double sampleWidth = Bounds.Width / (double)VisibleSamples;
-            var curSample = (int)(e.GetPosition(this).X / sampleWidth) + FirstSample;
-            var visibleChannels = channels.Where(c => !c.Hidden).ToArray();
-            var curChan = (int)(e.GetPosition(this).Y / (Bounds.Height / visibleChannels.Length));
+            var position = e.GetPosition(this);
 
-            if (curChan >= visibleChannels.Length)
+            if (dragging)
+            {
+                int target = dragStartFirst + (int)Math.Round((dragStartX - position.X) / sampleWidth);
+                PanRequested?.Invoke(this, target);
                 return;
+            }
+
+            if (intervals.Count == 0 || channels == null)
+                return;
+
+            var curSample = (int)(position.X / sampleWidth) + FirstSample;
+            var visibleChannels = channels.Where(c => !c.Hidden).ToArray();
+
+            if (visibleChannels.Length == 0)
+                return;
+
+            var curChan = (int)(position.Y / (Bounds.Height / visibleChannels.Length));
+
+            if (curChan < 0 || curChan >= visibleChannels.Length)
+            {
+                ClearHover();
+                return;
+            }
 
             var chan = visibleChannels[curChan];
-            int idx = -1;
-            for (int buc = 0; buc < channels.Length; buc++)
+            int idx = Array.IndexOf(channels, chan);
+
+            if (idx == -1 || idx >= intervals.Count)
             {
-                if(channels[buc] == chan)
-                {
-                    idx = buc;
-                    break;
-                }
-            }
-
-            if (idx == -1)
-                return;
-
-            var interval = intervals[idx].FirstOrDefault(i => i.start <= curSample && i.end >curSample);
-
-            if (interval != null)
-            {
-                var text = $"State: {(interval.value ? "High" : "Low")}\nLength: {interval.duration.ToSmallTime()} ({interval.end - interval.start} samples)";
-                if (ToolTip.GetTip(this)?.ToString() != text || !ToolTip.GetIsOpen(this))
-                {
-
-                    ToolTip.SetTip(this, text);
-                    ToolTip.SetIsOpen(this, false);
-                    ToolTip.SetPlacement(this, PlacementMode.Pointer);
-                    ToolTip.SetShowDelay(this, 0);
-                    ToolTip.SetIsOpen(this, true);
-
-                }
-
+                ClearHover();
                 return;
             }
-            else
+
+            var found = intervals[idx].FirstOrDefault(i => i.start <= curSample && i.end > curSample);
+
+            if (found == null)
             {
-                ToolTip.SetIsOpen(this, false);
+                ClearHover();
+                return;
             }
 
-
+            if (found != hoverInterval || curChan != hoverChannel)
+            {
+                hoverInterval = found;
+                hoverChannel = curChan;
+                hoverInfo = MeasureClock(intervals[idx], Array.IndexOf(intervals[idx], found));
+                this.InvalidateVisual();
+            }
         }
 
         public void SetChannels(AnalyzerChannel[]? Channels, int SampleFrequency)
         {
             channels = Channels;
+            hoverInterval = null;
+            hoverChannel = -1;
+            hoverInfo = null;
+            sampleFrequency = Math.Max(SampleFrequency, 1);
 
             ComputeIntervals(SampleFrequency);
 
@@ -208,12 +282,18 @@ namespace LogicAnalyzer.Controls
             if(!updating)
                 this.InvalidateVisual();
         }
-        public void SetUserMarker(int? UserMarker)
+        public void SetUserMarkers(int? First, int? Second)
         {
-            this.UserMarker = UserMarker;
+            this.UserMarker = First;
+            this.SecondMarker = Second;
 
             if (!updating)
                 this.InvalidateVisual();
+        }
+
+        private bool IsUserMarker(int sample)
+        {
+            return (UserMarker != null && UserMarker == sample) || (SecondMarker != null && SecondMarker == sample);
         }
         #endregion
 
@@ -298,7 +378,7 @@ namespace LogicAnalyzer.Controls
                         }
                     }
 
-                    if(UserMarker != null && UserMarker == curSample)
+                    if (IsUserMarker(curSample))
                         context.DrawLine(GraphicObjectsCache.GetPen(AnalyzerColors.UserLineColor, 2, DashStyle.DashDot), new Point(lineX, 0), new Point(lineX, thisBounds.Height));
 
                     if (curSample == FirstSample)
@@ -360,12 +440,168 @@ namespace LogicAnalyzer.Controls
                         context.DrawLine(pen, new Point(xStart, yLo), new Point(xEnd, yLo));
                 }
 
-                if (UserMarker != null && UserMarker == lastSample)
+                if (IsUserMarker(lastSample))
                 {
                     double lineX = (lastSample - FirstSample) * sampleWidth;
                     context.DrawLine(GraphicObjectsCache.GetPen(AnalyzerColors.UserLineColor, 2, DashStyle.DashDot), new Point(lineX, 0), new Point(lineX, thisBounds.Height));
                 }
+
+                DrawMarkerSpan(context, sampleWidth, thisBounds.Width);
+
+                if (hoverInterval != null && hoverChannel >= 0 && hoverChannel < ChannelCount)
+                    DrawEdgeSpan(context, hoverInterval, hoverChannel, visibleChannels[hoverChannel].Samples.Length, channelHeight, sampleWidth, thisBounds.Width);
             }
+        }
+
+        //Draws a <---> span between the edges that delimit an interval, with its state and duration
+        private void DrawEdgeSpan(DrawingContext context, interval span, int chan, int totalSamples, double channelHeight, double sampleWidth, double width)
+        {
+            double x1 = (span.start - FirstSample) * sampleWidth;
+            double x2 = (span.end - FirstSample) * sampleWidth;
+
+            if (x2 < 0 || x1 > width)
+                return;
+
+            //Only draw an arrow head where a real edge is visible, open ends continue past the capture/view limit
+            bool leftEdge = span.start > 0 && x1 >= 0;
+            bool rightEdge = span.end < totalSamples && x2 <= width;
+
+            double left = Math.Max(x1, 0);
+            double right = Math.Min(x2, width);
+            double y = chan * channelHeight + channelHeight / 2;
+            DrawSpanArrow(context, left, right, y, leftEdge, rightEdge);
+
+            string label = $"{(span.value ? "High" : "Low")} {span.duration.ToSmallTime()} ({span.end - span.start})";
+
+            if (hoverInfo != null)
+                label += "\n" + hoverInfo;
+            DrawSpanLabel(context, label, left, right, y, chan * channelHeight + 2, width, true);
+        }
+
+        //Draws a <---> line between left and right, with an end tick and arrow head at the ends that are real edges
+        private void DrawSpanArrow(DrawingContext context, double left, double right, double y, bool leftEnd, bool rightEnd)
+        {
+            bool heads = right - left > 16;
+
+            foreach (var pen in new[] { GraphicObjectsCache.GetPen(Color.FromArgb(200, 0, 0, 0), 4), GraphicObjectsCache.GetPen(Colors.White, 2) })
+            {
+                context.DrawLine(pen, new Point(left, y), new Point(right, y));
+
+                if (leftEnd)
+                {
+                    context.DrawLine(pen, new Point(left, y - 8), new Point(left, y + 8));
+
+                    if (heads)
+                    {
+                        context.DrawLine(pen, new Point(left, y), new Point(left + 7, y - 4));
+                        context.DrawLine(pen, new Point(left, y), new Point(left + 7, y + 4));
+                    }
+                }
+
+                if (rightEnd)
+                {
+                    context.DrawLine(pen, new Point(right, y - 8), new Point(right, y + 8));
+
+                    if (heads)
+                    {
+                        context.DrawLine(pen, new Point(right, y), new Point(right - 7, y - 4));
+                        context.DrawLine(pen, new Point(right, y), new Point(right - 7, y + 4));
+                    }
+                }
+            }
+        }
+
+        //Draws a text box centered on the span, above or below the given line
+        private void DrawSpanLabel(DrawingContext context, string label, double left, double right, double y, double minY, double width, bool above)
+        {
+            var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 12, GraphicObjectsCache.GetBrush(Colors.White));
+
+            double textX = Math.Clamp((left + right) / 2 - text.Width / 2, 4, Math.Max(4, width - text.Width - 4));
+            double textY = above ? Math.Max(minY, y - 12 - text.Height) : y + 8;
+
+            context.FillRectangle(GraphicObjectsCache.GetBrush(Color.FromArgb(220, 20, 20, 20)), new Rect(textX - 3, textY - 1, text.Width + 6, text.Height + 2));
+            context.DrawText(text, new Point(textX, textY));
+        }
+
+        //Draws the time between the two user markers at the top of the viewer
+        private void DrawMarkerSpan(DrawingContext context, double sampleWidth, double width)
+        {
+            if (UserMarker == null || SecondMarker == null || UserMarker == SecondMarker)
+                return;
+
+            int first = Math.Min(UserMarker.Value, SecondMarker.Value);
+            int last = Math.Max(UserMarker.Value, SecondMarker.Value);
+
+            double x1 = (first - FirstSample) * sampleWidth;
+            double x2 = (last - FirstSample) * sampleWidth;
+
+            if (x2 < 0 || x1 > width)
+                return;
+
+            double left = Math.Max(x1, 0);
+            double right = Math.Min(x2, width);
+            double y = 10;
+
+            DrawSpanArrow(context, left, right, y, x1 >= 0, x2 <= width);
+
+            int samples = last - first;
+            double time = samples / (double)sampleFrequency;
+
+            DrawSpanLabel(context, $"Δt {time.ToSmallTime()} ({samples} samples)   1/Δt {(1 / time).ToLargeFrequency()}", left, right, y, 0, width, false);
+        }
+
+        //Estimates the frequency of the clock-like signal around an interval using consecutive cycles of similar period.
+        //The first and last intervals are skipped, as one of their edges lies outside the capture.
+        private string? MeasureClock(interval[] list, int index)
+        {
+            if (index < 0)
+                return null;
+
+            //A cycle is two consecutive intervals (high+low or low+high), starting at cycle
+            int cycle = index;
+
+            if (cycle + 1 > list.Length - 2)
+                cycle--;
+
+            if (cycle < 1)
+                return null;
+
+            int CycleLength(int c) => list[c + 1].end - list[c].start;
+
+            //Cycles joining two bursts are not a real period, do not measure across burst boundaries
+            bool CrossesBurst(int c) => Bursts != null && Bursts.Any(b => b > list[c].start && b < list[c + 1].end);
+
+            if (CrossesBurst(cycle))
+                return null;
+
+            double reference = CycleLength(cycle);
+            double tolerance = Math.Max(reference * 0.1, 1.0);
+            bool Similar(int c) => !CrossesBurst(c) && Math.Abs(CycleLength(c) - reference) <= tolerance;
+
+            int first = cycle;
+            while (first - 2 >= 1 && Similar(first - 2))
+                first -= 2;
+
+            int last = cycle;
+            while (last + 3 <= list.Length - 2 && Similar(last + 2))
+                last += 2;
+
+            int count = (last - first) / 2 + 1;
+
+            //A single cycle says nothing about a clock, show the frequency only when the period repeats
+            if (count < 2)
+                return null;
+            double span = list[last + 1].end - list[first].start;
+            double period = span / count;
+
+            double highSamples = 0;
+            for (int c = first; c <= last; c += 2)
+                highSamples += list[c].value ? list[c].end - list[c].start : list[c + 1].end - list[c + 1].start;
+
+            double frequency = sampleFrequency / period;
+            double duty = highSamples / span * 100;
+
+            return $"f ≈ {frequency.ToLargeFrequency()}  T {(period / sampleFrequency).ToSmallTime()}  duty {duty:0}%  ({count} cycles)";
         }
 
         struct channelRenderStatus
