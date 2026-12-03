@@ -56,7 +56,7 @@ namespace SigrokDecoderBridge
                         PythonInstallation py = new PythonInstallation("python");
                         PythonInstallation py3 = new PythonInstallation("python3");
 
-                        var validInstallations = new[] { py, py3 }.Where(p => p.Success && p.MajorVersion == 3).ToArray();
+                        var validInstallations = new[] { py, py3 }.Where(p => p.Success && p.MajorVersion == 3 && p.MinorVersion >= 11).ToArray();
 
                         Log("Valid installations found: " + validInstallations.Length);
 
